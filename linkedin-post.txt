@@ -1,0 +1,207 @@
+I just open-sourced something I've been building — and I think every PHP developer needs to see this.
+
+Introducing: Universal SPA Engine
+
+composer require jarir-ahmed/universal-spa
+
+—————————————————
+
+The Problem
+
+We all know the feeling. You have a perfectly working PHP app — Laravel, CodeIgniter, Symfony, Slim, or even raw PHP — and the client says: "Can you make it feel like a Single Page App? No page reloads."
+
+Your options? Rewrite the entire frontend in React/Vue/Angular. Or use Inertia.js, which locks you into a specific framework. Or slap on Turbo/HTMX, which still needs configuration gymnastics.
+
+What if you could turn ANY PHP app into a SPA with literally 3 lines of code?
+
+That's exactly what Universal SPA Engine does.
+
+—————————————————
+
+What It Does (In Plain English)
+
+Universal SPA intercepts your page navigation. Instead of the browser doing a full page reload, it fetches only the content that changed and swaps it in — instantly. No flash of white. No re-downloading your CSS/JS. Just buttery smooth transitions.
+
+The magic? It works in TWO modes:
+
+—————————————————
+
+MODE 1: HTML Mode (Zero Backend Changes)
+
+This is the "I don't want to touch my PHP code at all" mode.
+
+The JavaScript fetches the full HTML page in the background, parses it client-side using DOMParser, extracts the content container, and swaps it in. Your PHP doesn't even know it's happening.
+
+Setup is dead simple:
+
+<!-- Add data-spa-content to your main wrapper -->
+<main data-spa-content>
+    <!-- Your existing page content -->
+</main>
+
+<!-- Add data-spa to any links you want to feel instant -->
+<a href="/about" data-spa>About Us</a>
+<a href="/contact" data-spa>Contact</a>
+
+<!-- Include the script and initialize -->
+<script src="vendor/jarir-ahmed/universal-spa/resources/js/jarir-spa.js"></script>
+<script>
+    new JarirSpa({ mode: 'html' });
+</script>
+
+That's it. Your multi-page PHP app now navigates like a SPA. No PHP changes. No build tools. No npm. No webpack. Nothing.
+
+—————————————————
+
+MODE 2: JSON Mode (Bandwidth Optimized)
+
+This is the "I want maximum performance" mode.
+
+Instead of sending the full HTML page and parsing it on the client, your PHP backend detects the SPA request and sends ONLY the parts that matter — title, content, styles, scripts — as a tiny JSON object.
+
+Setup (add ONE line to your PHP entry point):
+
+<?php
+// At the very top of your index.php or middleware
+\JarirAhmed\UniversalSpa\SpaEngine::start();
+?>
+
+Then initialize JavaScript with JSON mode:
+
+<script>
+    new JarirSpa({ mode: 'json' });
+</script>
+
+Behind the scenes, the engine uses PHP's output buffering (ob_start) to capture your entire HTML response. When it detects the X-Frontend-SPA header from the JavaScript client, it parses the HTML using DOMDocument, extracts:
+
+• Title — from <title>
+• Content — innerHTML of your [data-spa-content] element
+• Styles — page-specific <style> blocks (excludes layout styles marked with data-spa-layout-style)
+• Scripts — page-specific inline <script> blocks (excludes layout scripts and external src scripts)
+
+...and returns it all as a lightweight JSON payload. The frontend swaps it in. Done.
+
+—————————————————
+
+Real-World Example: Laravel
+
+// app/Http/Middleware/SpaMiddleware.php
+public function handle($request, Closure $next)
+{
+    \JarirAhmed\UniversalSpa\SpaEngine::start();
+    return $next($request);
+}
+
+// Register in Kernel.php
+protected $middleware = [
+    \App\Http\Middleware\SpaMiddleware::class,
+];
+
+Your Blade templates stay exactly the same. Just add data-spa-content to your @yield('content') wrapper and data-spa to your nav links. That's literally it.
+
+—————————————————
+
+Real-World Example: CodeIgniter
+
+// In your base controller or hook
+\JarirAhmed\UniversalSpa\SpaEngine::start();
+
+Same story. No restructuring. No new templating engine. Your views work as they always did.
+
+—————————————————
+
+Real-World Example: Raw PHP
+
+<?php
+require 'vendor/autoload.php';
+\JarirAhmed\UniversalSpa\SpaEngine::start();
+?>
+<!DOCTYPE html>
+<html>
+<head><title>My App</title></head>
+<body>
+    <nav>
+        <a href="index.php" data-spa>Home</a>
+        <a href="about.php" data-spa>About</a>
+    </nav>
+    <main data-spa-content>
+        <h1>Welcome</h1>
+        <p>Server Time: <?php echo date('Y-m-d H:i:s'); ?></p>
+    </main>
+    <script src="vendor/jarir-ahmed/universal-spa/resources/js/jarir-spa.js"></script>
+    <script>new JarirSpa({ mode: 'json' });</script>
+</body>
+</html>
+
+Navigate between pages. Watch the server time change without the page ever reloading. 
+
+—————————————————
+
+Key Features
+
+Framework Agnostic — Laravel, Symfony, CodeIgniter, Slim, CakePHP, raw PHP. Doesn't matter.
+Two Modes — Choose HTML (zero backend changes) or JSON (optimized bandwidth).
+Hover Prefetching — Links are prefetched on hover (with a 100ms debounce), so by the time you click, the page is already loaded. Feels instant.
+Browser History Support — Back/forward buttons work perfectly via pushState/popstate.
+Active Navigation — Automatically toggles an "active" class on your SPA links based on the current URL.
+Smart Link Filtering — Only intercepts links with data-spa. External links, downloads, mailto:, tel:, and modifier-key clicks all work normally.
+Graceful Fallback — If the SPA fetch fails for any reason, it falls back to a normal full-page navigation. Your app never breaks.
+Robust HTML Parsing — Uses DOMDocument (not regex!) on the backend, so deeply nested HTML structures are handled correctly.
+Lightweight — ~10KB JavaScript, ~3KB PHP. No dependencies beyond PHP's built-in DOM extension.
+MIT Licensed — Use it anywhere, commercially or personally.
+Loading Progress Bar — A slim animated bar at the top of the page (like YouTube/GitHub) shows during navigation. Fully configurable.
+Smooth Page Transitions — Subtle fade-out/fade-in animations when content swaps. Duration is configurable.
+Inline Script Execution — Page-specific inline scripts are properly re-executed after DOM swap. No more dead scripts.
+CSS Scoping — Old page styles are automatically removed and new ones injected on navigation. No style leaks.
+Meta Tag Updates — Updates <meta> description and Open Graph tags on navigation for better SEO and share previews.
+Custom Events — Dispatches a 'spa:navigated' event after each navigation for easy extensibility.
+
+—————————————————
+
+PROS
+
+1. Instant Integration — You can add SPA behavior to an existing PHP app in under 5 minutes. No rewrite needed.
+2. No Build Tools Required — No npm, no webpack, no Vite, no node_modules folder. Just include the JS file and go.
+3. Progressive Enhancement — Your app works perfectly without JavaScript. The SPA behavior is an enhancement, not a requirement.
+4. SEO Friendly — First page load is always server-rendered HTML. Search engines see your full content. SPA behavior only kicks in for subsequent navigations.
+5. Dramatically Reduces Perceived Load Time — Navigation feels instant because layout elements (header, footer, sidebar) never re-render.
+6. Small Footprint — The entire package is under 10KB. Compare that to pulling in React (40KB+) or Vue (30KB+).
+7. Minimal Learning Curve — If you know HTML and PHP, you already know how to use this. Two attributes (data-spa, data-spa-content) and one function call.
+8. Works With Your Existing Stack — Your current templating engine, your CSS framework, your JavaScript libraries — they all continue working as-is.
+
+—————————————————
+
+CONS (Being Honest)
+
+1. Not a Full SPA Framework — This doesn't give you component-based architecture, state management, or virtual DOM. If you need those, use React/Vue/Angular. But that's by design — this is a navigation engine, not a frontend framework.
+2. Same-Origin Only — Cross-origin navigation is not supported. This is a browser security feature (CORS), not a limitation. Your SPA links should be on the same domain anyway.
+3. No WebSocket/Real-Time — This is for navigation optimization, not real-time data. Pair it with something like Laravel Echo or Pusher if you need live updates.
+
+—————————————————
+
+Ideal Use Cases
+
+• Admin Panels & Dashboards — Make your CRUD apps feel modern without rewriting them.
+• Content-Heavy Sites — Blogs, documentation sites, portfolios — where navigation speed matters most.
+• Legacy App Modernization — Give that 10-year-old PHP app a modern feel without a rewrite.
+• Multi-Page Marketing Sites — Landing pages with smooth navigation between sections.
+• Prototyping — Build and iterate on PHP prototypes that feel like SPAs from day one.
+• E-commerce Product Browsing — Instant page loads while browsing products, categories, and filters.
+
+—————————————————
+
+Installation
+
+composer require jarir-ahmed/universal-spa
+
+Requirements: PHP >= 7.4, ext-dom, ext-libxml (both are enabled by default in most PHP installations).
+
+—————————————————
+
+This is open source, MIT licensed, and I built it because I was tired of the "you need React for that" answer every time someone wanted snappy navigation in PHP.
+
+If this saves you time, give it a ⭐ on GitHub: https://github.com/jarir-ahmed/universal-spa
+
+I'd love to hear your thoughts. Have you faced this problem before? How did you solve it?
+
+#PHP #OpenSource #WebDevelopment #SPA #Laravel #CodeIgniter #Symfony #Yii #CakePHP #Slim #Lumen #FrameworkPHP #Package #Packagist #LaravelPackage #Composer #JavaScript #FullStack #DeveloperTools #Programming #Software #PackagistRelease #ComposerPackage #SoftwareEngineering #GitHub #LinkedIn #Developers #Trending #PHPCommunity #LaravelCommunity #Bangladesh #Asia #SoftwareDeveloper #Trending #PHPDeveloper #JavaScriptDeveloper #FullStackDeveloper #WebDeveloper #WebDevelopment #WebDesign #WebDev #WebDesigners #WebDevelopmentCommunity #WebDevelopmentTrends #WebDevelopmentNews #WebDevelopmentTools #php

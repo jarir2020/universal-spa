@@ -43,12 +43,15 @@ class SpaEngine
      *  - style:   inline <style> blocks not marked data-spa-layout-style
      *  - script:  inline <script> blocks (no src) not marked data-spa-layout-script
      *  - title:   text of <title>
+     *  - meta:    associative array of <meta> name/property => content
      *
-     * @return array{title:string,style:string,content:string,script:string}
+     * Updated: 2026-06-15T17:16:00+06:00 — Added meta extraction
+     *
+     * @return array{title:string,style:string,content:string,script:string,meta:array}
      */
     public static function toSpaPayload(string $html): array
     {
-        $payload = ['title' => '', 'style' => '', 'content' => '', 'script' => ''];
+        $payload = ['title' => '', 'style' => '', 'content' => '', 'script' => '', 'meta' => []];
 
         if (trim($html) === '') {
             return $payload;
@@ -92,6 +95,18 @@ class SpaEngine
         if ($titleNode !== null) {
             $payload['title'] = trim($titleNode->textContent);
         }
+
+        // meta — extract name/property => content pairs
+        // Updated: 2026-06-15T17:16:00+06:00
+        $meta = [];
+        foreach ($xpath->query('//meta[@name or @property]') as $metaNode) {
+            $key = $metaNode->getAttribute('property') ?: $metaNode->getAttribute('name');
+            $val = $metaNode->getAttribute('content');
+            if ($key !== '' && $val !== '') {
+                $meta[$key] = $val;
+            }
+        }
+        $payload['meta'] = $meta;
 
         return $payload;
     }
